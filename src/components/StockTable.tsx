@@ -12,6 +12,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { CandlestickChart } from './CandlestickChart';
+import { WatchlistButton } from './WatchlistButton';
 
 interface StockTableProps {
   stocks: StockRecommendation[];
@@ -71,6 +72,7 @@ export function StockTable({ stocks }: StockTableProps) {
                 <TableHead className="text-muted-foreground font-medium">Indicators</TableHead>
                 <TableHead className="text-muted-foreground font-medium">เหตุผล</TableHead>
                 <TableHead className="text-muted-foreground font-medium text-center">กราฟ</TableHead>
+                <TableHead className="text-muted-foreground font-medium text-center">Watchlist</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -177,6 +179,10 @@ export function StockTable({ stocks }: StockTableProps) {
                     >
                       <BarChart3 className="w-4 h-4" />
                     </Button>
+                  </TableCell>
+
+                  <TableCell className="text-center">
+                    <WatchlistButton stockSymbol={stock.symbol} />
                   </TableCell>
                 </TableRow>
               ))}
