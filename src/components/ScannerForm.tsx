@@ -43,7 +43,7 @@ export function ScannerForm({ onScan, isLoading }: ScannerFormProps) {
         <h2 className="text-lg font-semibold">ตั้งค่าการสแกน</h2>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <div className="space-y-2">
           <Label htmlFor="date" className="text-muted-foreground text-sm flex items-center gap-2">
             <Calendar className="w-4 h-4" />
