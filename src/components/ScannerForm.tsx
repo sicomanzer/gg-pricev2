@@ -137,18 +137,25 @@ export function ScannerForm({ onScan, isLoading }: ScannerFormProps) {
       <div className="space-y-2">
         <Label htmlFor="dividend" className="font-medium text-muted-foreground text-sm flex items-center gap-2">
           <Percent className="w-4 h-4" />
-          ปันผลขั้นต่ำ (%)
+          ปันผลขั้นต่ำ
         </Label>
-        <Input
-          id="dividend"
-          type="number"
-          step="0.1"
-          min="0"
-          value={params.minDividendYield}
-          onChange={(e) => setParams({ ...params, minDividendYield: Number(e.target.value) })}
-          className="bg-muted/50 border-border/50 focus:border-primary"
-          placeholder="0"
-        />
+        <Select
+          value={params.minDividendYield.toString()}
+          onValueChange={(value) => setParams({ ...params, minDividendYield: Number(value) })}
+        >
+          <SelectTrigger className="bg-muted/50 border-border/50">
+            <SelectValue placeholder="เลือกอัตราปันผล" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="0">ไม่กำหนด</SelectItem>
+            <SelectItem value="1">1% ขึ้นไป</SelectItem>
+            <SelectItem value="2">2% ขึ้นไป</SelectItem>
+            <SelectItem value="3">3% ขึ้นไป</SelectItem>
+            <SelectItem value="4">4% ขึ้นไป</SelectItem>
+            <SelectItem value="5">5% ขึ้นไป</SelectItem>
+            <SelectItem value="6">6% ขึ้นไป</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
     </div>
     

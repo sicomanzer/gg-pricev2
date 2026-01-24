@@ -78,6 +78,7 @@ export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert }: S
                 <TableHead className="text-muted-foreground font-medium text-right">จุดซื้อ</TableHead>
                 <TableHead className="text-muted-foreground font-medium text-right">เป้าหมาย</TableHead>
                 <TableHead className="text-muted-foreground font-medium text-right">Stop Loss</TableHead>
+                <TableHead className="text-muted-foreground font-medium text-center">ปันผล (%)</TableHead>
                 <TableHead className="text-muted-foreground font-medium text-center">R:R</TableHead>
                 <TableHead className="text-muted-foreground font-medium">Indicators</TableHead>
                 <TableHead className="text-muted-foreground font-medium">เหตุผล</TableHead>
@@ -137,6 +138,12 @@ export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert }: S
                           -{calculateLossPercent(stock.entryPoint, stock.stopLoss)}%
                         </span>
                       </div>
+                    </TableCell>
+
+                    <TableCell className="text-center font-mono">
+                      <span className={stock.dividendYield > 0 ? "text-success" : "text-muted-foreground"}>
+                        {stock.dividendYield > 0 ? `${stock.dividendYield.toFixed(2)}%` : "-"}
+                      </span>
                     </TableCell>
                     
                     <TableCell className="text-center">
