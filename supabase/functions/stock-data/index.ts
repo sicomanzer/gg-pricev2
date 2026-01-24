@@ -21,6 +21,15 @@ interface StockQuote {
   marketCap?: number;
 }
 
+interface CandleData {
+  time: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
 async function fetchYahooFinanceQuote(symbol: string): Promise<StockQuote | null> {
   try {
     // Add .BK suffix for SET stocks if not already present
@@ -86,6 +95,64 @@ async function fetchYahooFinanceQuote(symbol: string): Promise<StockQuote | null
   }
 }
 
+async function fetchHistoricalData(symbol: string): Promise<CandleData[]> {
+  try {
+    const yahooSymbol = symbol.includes('.') ? symbol : `${symbol}.BK`;
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${yahooSymbol}?interval=1d&range=1mo`;
+    
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      }
+    });
+
+    if (!response.ok) {
+      console.error(`Failed to fetch historical data for ${symbol}: ${response.status}`);
+      return [];
+    }
+
+    const data = await response.json();
+    const result = data.chart?.result?.[0];
+    
+    if (!result) {
+      console.error(`No historical data for ${symbol}`);
+      return [];
+    }
+
+    const timestamps = result.timestamp || [];
+    const quote = result.indicators?.quote?.[0];
+    
+    if (!quote) return [];
+
+    const candles: CandleData[] = [];
+    
+    for (let i = 0; i < timestamps.length; i++) {
+      const open = quote.open?.[i];
+      const high = quote.high?.[i];
+      const low = quote.low?.[i];
+      const close = quote.close?.[i];
+      const volume = quote.volume?.[i];
+      
+      if (open != null && high != null && low != null && close != null) {
+        const date = new Date(timestamps[i] * 1000);
+        candles.push({
+          time: date.toISOString().split('T')[0], // YYYY-MM-DD format
+          open: Math.round(open * 100) / 100,
+          high: Math.round(high * 100) / 100,
+          low: Math.round(low * 100) / 100,
+          close: Math.round(close * 100) / 100,
+          volume: volume || 0
+        });
+      }
+    }
+    
+    return candles;
+  } catch (error) {
+    console.error(`Error fetching historical data for ${symbol}:`, error);
+    return [];
+  }
+}
+
 async function fetchMultipleQuotes(symbols: string[]): Promise<StockQuote[]> {
   const quotes = await Promise.all(
     symbols.map(symbol => fetchYahooFinanceQuote(symbol))
@@ -108,7 +175,18 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
-    const { symbols, action } = await req.json();
+    const { symbols, action, symbol } = await req.json();
+
+    // Handle historical data request for single stock
+    if (action === 'historical' && symbol) {
+      console.log(`Fetching historical data for ${symbol}...`);
+      const candles = await fetchHistoricalData(symbol);
+      
+      return new Response(
+        JSON.stringify({ candles, symbol, timestamp: new Date().toISOString() }),
+        { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
 
     let stockSymbols: string[];
     
@@ -119,7 +197,7 @@ const handler = async (req: Request): Promise<Response> => {
       stockSymbols = symbols;
     } else {
       return new Response(
-        JSON.stringify({ error: "Invalid request: provide symbols array or action: 'scan'" }),
+        JSON.stringify({ error: "Invalid request: provide symbols array, action: 'scan', or action: 'historical' with symbol" }),
         { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
       );
     }
