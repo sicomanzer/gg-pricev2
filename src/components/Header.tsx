@@ -1,4 +1,5 @@
 import { TrendingUp, Zap } from 'lucide-react';
+import { WatchlistPanel } from './WatchlistPanel';
 
 export function Header() {
   return (
@@ -23,13 +24,17 @@ export function Header() {
           </div>
         </div>
         
-        <div className="hidden md:flex items-center gap-4">
-          <div className="text-right">
-            <p className="text-sm text-muted-foreground">ตลาด</p>
-            <p className="font-semibold text-success flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
-              SET เปิดทำการ
-            </p>
+        <div className="flex items-center gap-4">
+          <WatchlistPanel />
+          
+          <div className="hidden md:flex items-center gap-4">
+            <div className="text-right">
+              <p className="text-sm text-muted-foreground">ตลาด</p>
+              <p className="font-semibold text-success flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
+                SET เปิดทำการ
+              </p>
+            </div>
           </div>
         </div>
       </div>
