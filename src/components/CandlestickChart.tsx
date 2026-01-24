@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { createChart, IChartApi, CandlestickData, Time } from 'lightweight-charts';
+import {
+  CandlestickData,
+  CandlestickSeries,
+  ColorType,
+  CrosshairMode,
+  createChart,
+  HistogramSeries,
+  IChartApi,
+  Time,
+} from 'lightweight-charts';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Loader2, TrendingUp, TrendingDown, RefreshCw } from 'lucide-react';
@@ -75,7 +84,7 @@ export function CandlestickChart({ symbol, name, isOpen, onClose }: CandlestickC
 
     const chart = createChart(chartContainerRef.current, {
       layout: {
-        background: { color: 'transparent' },
+        background: { type: ColorType.Solid, color: 'transparent' },
         textColor: 'hsl(var(--foreground))',
       },
       grid: {
@@ -85,7 +94,7 @@ export function CandlestickChart({ symbol, name, isOpen, onClose }: CandlestickC
       width: chartContainerRef.current.clientWidth,
       height: 400,
       crosshair: {
-        mode: 1,
+        mode: CrosshairMode.Magnet,
       },
       rightPriceScale: {
         borderColor: 'hsl(var(--border))',
@@ -97,7 +106,7 @@ export function CandlestickChart({ symbol, name, isOpen, onClose }: CandlestickC
       },
     });
 
-    const candlestickSeries = chart.addCandlestickSeries({
+    const candlestickSeries = chart.addSeries(CandlestickSeries, {
       upColor: '#22c55e',
       downColor: '#ef4444',
       borderUpColor: '#22c55e',
@@ -117,7 +126,7 @@ export function CandlestickChart({ symbol, name, isOpen, onClose }: CandlestickC
     candlestickSeries.setData(formattedData);
 
     // Add volume series
-    const volumeSeries = chart.addHistogramSeries({
+    const volumeSeries = chart.addSeries(HistogramSeries, {
       color: '#3b82f6',
       priceFormat: {
         type: 'volume',
