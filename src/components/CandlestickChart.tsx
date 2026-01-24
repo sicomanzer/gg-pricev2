@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createChart, IChartApi, ISeriesApi, CandlestickData, Time, CandlestickSeriesOptions, HistogramSeriesOptions } from 'lightweight-charts';
+import { createChart, IChartApi, CandlestickData, Time } from 'lightweight-charts';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Loader2, TrendingUp, TrendingDown, RefreshCw } from 'lucide-react';
