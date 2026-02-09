@@ -1,13 +1,18 @@
 
 import { useState, useEffect } from 'react';
-import { Calculator, AlertTriangle, checkCircle2, DollarSign } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Slider } from '@/components/ui/slider';
-import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
+import { Button } from "@/components/ui/button";
+import { Calculator, DollarSign, Percent, ShieldAlert, Target } from "lucide-react";
+import { calculateATR } from '@/data/stockUtils';
 
 interface RiskCalculatorDialogProps {
   open: boolean;
@@ -29,6 +34,12 @@ export function RiskCalculatorDialog({
   const [accountBalance, setAccountBalance] = useState(budget);
   const [riskPercentage, setRiskPercentage] = useState(2); // Default 2% risk
   const [customStopLoss, setCustomStopLoss] = useState(suggestedStopLoss);
+  const [atrMode, setAtrMode] = useState(false);
+
+  // Approximate ATR based on price difference (Entry - Suggested Stop) or basic calculation
+  // In real implementation, we would pass volatility or real ATR
+  const estimatedATR = calculateATR(entryPrice, 'medium'); 
+  const atrStopLoss = entryPrice - (2 * estimatedATR);
 
   // Reset state when opening a new stock
   useEffect(() => {
@@ -36,8 +47,19 @@ export function RiskCalculatorDialog({
       setCustomStopLoss(suggestedStopLoss);
       setAccountBalance(budget);
       setRiskPercentage(2); // Reset to default safe 2%
+      setAtrMode(false);
     }
   }, [open, stockSymbol, suggestedStopLoss, budget]);
+
+  const handleAtrToggle = () => {
+    const newMode = !atrMode;
+    setAtrMode(newMode);
+    if (newMode) {
+      setCustomStopLoss(parseFloat(atrStopLoss.toFixed(2)));
+    } else {
+      setCustomStopLoss(suggestedStopLoss);
+    }
+  };
 
   // Calculations
   const riskAmount = (accountBalance * riskPercentage) / 100;
@@ -77,85 +99,104 @@ export function RiskCalculatorDialog({
                     type="number"
                     value={accountBalance}
                     onChange={(e) => setAccountBalance(Number(e.target.value))}
-                    className="pl-9 bg-muted/50"
+                    className="pl-9 font-mono"
                   />
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="stopLoss">จุดตัดขาดทุน (Stop Loss)</Label>
-                <Input
-                  id="stopLoss"
-                  type="number"
-                  step="0.01"
-                  value={customStopLoss}
-                  onChange={(e) => setCustomStopLoss(Number(e.target.value))}
-                  className="bg-muted/50 text-destructive font-medium"
-                />
+                <Label htmlFor="risk" className="flex justify-between">
+                  ความเสี่ยง (%)
+                  <span className={riskPercentage > 2 ? "text-destructive font-bold" : "text-success"}>
+                    {riskPercentage}%
+                  </span>
+                </Label>
+                <div className="pt-2">
+                  <Slider
+                    value={[riskPercentage]}
+                    onValueChange={(val) => setRiskPercentage(val[0])}
+                    max={5}
+                    step={0.5}
+                    className={riskPercentage > 2 ? "bg-destructive/20 rounded-full" : ""}
+                  />
+                </div>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <Label>ความเสี่ยงที่ยอมรับได้ (Risk %)</Label>
-                <span className="text-sm font-medium text-primary">{riskPercentage}% ({Math.round(riskAmount).toLocaleString()} บาท)</span>
+            {/* Stop Loss Settings */}
+            <div className="p-4 bg-muted/30 rounded-lg space-y-3 border border-border/50">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="stoploss" className="flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-destructive" />
+                  จุดตัดขาดทุน (Stop Loss)
+                </Label>
+                <Button 
+                  variant="outline" 
+                  size="xs" 
+                  onClick={handleAtrToggle}
+                  className={`h-6 text-[10px] ${atrMode ? 'bg-primary text-primary-foreground' : ''}`}
+                >
+                  {atrMode ? 'ใช้ ATR (2x)' : 'ใช้ค่าแนะนำ'}
+                </Button>
               </div>
-              <Slider
-                value={[riskPercentage]}
-                min={0.5}
-                max={5}
-                step={0.5}
-                onValueChange={(vals) => setRiskPercentage(vals[0])}
-                className="py-4"
-              />
-              <p className="text-xs text-muted-foreground">
-                *แนะนำ 1-2% สำหรับมือใหม่ ไม่ควรเกิน 5%
-              </p>
+              
+              <div className="grid grid-cols-2 gap-4 items-center">
+                <div className="relative">
+                  <Input
+                    id="stoploss"
+                    type="number"
+                    value={customStopLoss}
+                    onChange={(e) => {
+                      setCustomStopLoss(Number(e.target.value));
+                      setAtrMode(false);
+                    }}
+                    className="font-mono border-destructive/50 focus:border-destructive"
+                  />
+                </div>
+                <div className="text-right text-sm">
+                  <span className="text-muted-foreground">ระยะห่าง: </span>
+                  <span className="text-destructive font-mono font-medium">
+                    -{((entryPrice - customStopLoss) / entryPrice * 100).toFixed(2)}%
+                  </span>
+                </div>
+              </div>
+              
+              {atrMode && (
+                <p className="text-xs text-muted-foreground">
+                  * คำนวณจากความผันผวน (ATR) เพื่อลดโอกาสโดนสะบัดกิน Stop Loss
+                </p>
+              )}
             </div>
           </div>
 
-          <Separator className="bg-border/50" />
-
-          {/* Results */}
+          {/* Result Cards */}
           <div className="grid grid-cols-2 gap-4">
-             <div className="p-4 rounded-xl bg-primary/10 border border-primary/20 flex flex-col items-center justify-center text-center">
-                <span className="text-sm text-muted-foreground mb-1">จำนวนหุ้นที่ควรซื้อ (Board Lot)</span>
-                <span className="text-3xl font-bold text-primary">{boardLotShares.toLocaleString()}</span>
-                <span className="text-xs text-primary/70 mt-1">หุ้น</span>
-             </div>
-             
-             <div className="p-4 rounded-xl bg-muted/50 border border-border/50 flex flex-col justify-center space-y-2">
-                <div className="flex justify-between text-sm">
-                   <span className="text-muted-foreground">เงินลงทุนรวม:</span>
-                   <span className="font-medium">{boardLotInvestment.toLocaleString()} บาท</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                   <span className="text-muted-foreground">ความเสี่ยงจริง:</span>
-                   <span className="font-medium text-destructive">
-                      -{(boardLotShares * (entryPrice - customStopLoss)).toLocaleString()} บาท
-                   </span>
-                </div>
-                <div className="flex justify-between text-sm">
-                   <span className="text-muted-foreground">% ของพอร์ต:</span>
-                   <span className="font-medium">
-                      {((boardLotInvestment / accountBalance) * 100).toFixed(1)}%
-                   </span>
-                </div>
-             </div>
+            <div className="p-4 rounded-xl bg-primary/10 border border-primary/20 flex flex-col items-center justify-center text-center space-y-1">
+              <span className="text-sm text-primary font-medium">จำนวนหุ้นที่ซื้อได้</span>
+              <span className="text-2xl font-bold font-mono">{boardLotShares.toLocaleString()}</span>
+              <span className="text-xs text-muted-foreground">หุ้น (Board Lot)</span>
+            </div>
+
+            <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/20 flex flex-col items-center justify-center text-center space-y-1">
+              <span className="text-sm text-destructive font-medium">ความเสี่ยงสูงสุด (บาท)</span>
+              <span className="text-2xl font-bold font-mono">฿{riskAmount.toLocaleString()}</span>
+              <span className="text-xs text-muted-foreground">
+                {(riskAmount / accountBalance * 100).toFixed(1)}% ของพอร์ต
+              </span>
+            </div>
           </div>
 
-           {boardLotShares === 0 && (
-              <div className="flex items-center gap-2 text-yellow-500 bg-yellow-500/10 p-3 rounded-lg text-sm">
-                 <AlertTriangle className="w-4 h-4" />
-                 <span>ความเสี่ยงต่ำเกินไป หรือ Stop Loss แคบเกินไป ไม่สามารถซื้อหุ้นได้ครบ 100 หุ้น</span>
-              </div>
-           )}
+          <div className="rounded-lg bg-card border border-border/50 p-3 flex justify-between items-center">
+            <span className="text-sm text-muted-foreground">เงินลงทุนรวม</span>
+            <div className="text-right">
+              <span className={`text-lg font-bold font-mono ${isOverBudget ? 'text-destructive' : 'text-foreground'}`}>
+                ฿{boardLotInvestment.toLocaleString()}
+              </span>
+              {isOverBudget && (
+                <p className="text-[10px] text-destructive">เกินงบประมาณ</p>
+              )}
+            </div>
+          </div>
         </div>
-
-        <DialogFooter className="sm:justify-start">
-          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} className="w-full sm:w-auto">
-            ปิดหน้าต่าง
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

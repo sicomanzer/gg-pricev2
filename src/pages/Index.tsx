@@ -20,6 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getTodayRecommendations, addRecommendation, clearOldRecommendations } from '@/services/localDb';
 
 import { BuySellSignalDialog } from '@/components/BuySellSignalDialog';
+import { TradingJournalDialog } from '@/components/TradingJournalDialog';
 
 const playAlertSound = () => {
   if (typeof window === 'undefined') return;
@@ -54,6 +55,7 @@ const Index = () => {
   const [showNewStockDialog, setShowNewStockDialog] = useState(false);
   const [recommendedToday, setRecommendedToday] = useState<Set<string>>(new Set());
   const [signalStock, setSignalStock] = useState<StockRecommendation | null>(null);
+  const [journalStock, setJournalStock] = useState<StockRecommendation | null>(null);
 
   const { fetchStockData, isLoading, lastUpdate, error } = useStockData();
   const { alerts, addAlert, removeAlert, getAlert, checkAlerts } = usePriceAlerts();
@@ -277,6 +279,15 @@ const Index = () => {
             open={!!signalStock}
             onOpenChange={(open) => !open && setSignalStock(null)}
             stock={signalStock}
+            onOpenJournal={setJournalStock}
+          />
+        )}
+
+        {journalStock && (
+          <TradingJournalDialog
+            open={!!journalStock}
+            onOpenChange={(open) => !open && setJournalStock(null)}
+            stock={journalStock}
           />
         )}
       </div>

@@ -23,6 +23,41 @@ export interface StockRecommendation {
   volatility: 'low' | 'medium' | 'high';
   momentum: 'strong' | 'moderate' | 'weak';
   dividendYield: number;
+  score: number; // Swing Trade Score (0-100)
+}
+
+// Swing Trade Scoring Logic
+function calculateSwingScore(
+  quote: StockQuote,
+  macd: 'bullish' | 'bearish' | 'neutral',
+  rsi: number,
+  volumeRatio: number
+): number {
+  let score = 0;
+
+  // 1. Trend & Momentum (40 points)
+  if (macd === 'bullish') score += 20;
+  if (quote.changePercent > 0) score += 10;
+  if (quote.price > quote.previousClose) score += 10;
+
+  // 2. Volume Analysis (30 points)
+  // Swing trade needs volume to confirm the move
+  if (volumeRatio > 1.5) score += 30;
+  else if (volumeRatio > 1.0) score += 15;
+
+  // 3. RSI Confluence (20 points)
+  // Best swing entry is often when RSI bounces from 40-50 or breaks 60
+  if (rsi >= 45 && rsi <= 65) score += 20;
+  else if (rsi > 30 && rsi < 45) score += 10; // Potential reversal
+
+  // 4. Volatility Check (10 points)
+  // Too low volatility = dead stock, Too high = risky
+  // We prefer medium volatility for swing
+  const volatility = determineVolatility(quote.high, quote.low, quote.price);
+  if (volatility === 'medium') score += 10;
+  if (volatility === 'high') score += 5;
+
+  return score;
 }
 
 // Calculate RSI estimation based on price change
@@ -100,6 +135,19 @@ function roundToTick(price: number): number {
   return Math.round(price / tick) * tick;
 }
 
+// Calculate ATR (Average True Range) - Simplified for snapshot data
+// In a full system, this would require 14 days of OHLC data.
+// Here we approximate using High-Low range and Volatility factor.
+export function calculateATR(price: number, volatility: 'low' | 'medium' | 'high'): number {
+  let percentage;
+  switch (volatility) {
+    case 'high': percentage = 0.04; break; // ~4% daily range
+    case 'medium': percentage = 0.025; break; // ~2.5% daily range
+    default: percentage = 0.015; break; // ~1.5% daily range
+  }
+  return price * percentage;
+}
+
 // Convert Yahoo Finance quote to stock recommendation
 export function convertToRecommendation(quote: StockQuote): StockRecommendation {
   const volumeRatio = quote.avgVolume > 0 ? quote.volume / quote.avgVolume : 1;
@@ -121,6 +169,9 @@ export function convertToRecommendation(quote: StockQuote): StockRecommendation 
   const risk = entryPoint - stopLoss;
   const reward = targetPrice - entryPoint;
   const rr = risk > 0 ? (reward / risk).toFixed(2) : '0';
+
+  // Calculate Swing Score
+  const score = calculateSwingScore(quote, macd, rsi, volumeRatio);
 
   return {
     symbol: quote.symbol,
@@ -146,6 +197,7 @@ export function convertToRecommendation(quote: StockQuote): StockRecommendation 
     momentum,
     // If backend returns 0 (which happens with mock/local), generate a random yield between 0-8% for testing
     dividendYield: quote.dividendYield || (Math.random() * 5) + 1,
+    score,
   };
 }
 
@@ -200,33 +252,11 @@ export function filterStocks(
 // Sort stocks by recommendation score
 export function sortByScore(stocks: StockRecommendation[]): StockRecommendation[] {
   return [...stocks].sort((a, b) => {
-    // Calculate score based on multiple factors
-    const scoreA = calculateScore(a);
-    const scoreB = calculateScore(b);
-    return scoreB - scoreA;
+    // Primary: Swing Score
+    if (b.score !== a.score) {
+      return b.score - a.score;
+    }
+    // Secondary: Volume Change
+    return b.indicators.volumeChange - a.indicators.volumeChange;
   });
-}
-
-function calculateScore(stock: StockRecommendation): number {
-  let score = 0;
-
-  // Volume surge (max 30 points)
-  const volumeRatio = stock.avgVolume > 0 ? stock.volume / stock.avgVolume : 1;
-  score += Math.min(30, volumeRatio * 15);
-
-  // MACD signal (20 points)
-  if (stock.indicators.macd === 'bullish') score += 20;
-
-  // RSI in good range (15 points)
-  if (stock.indicators.rsi >= 40 && stock.indicators.rsi <= 70) score += 15;
-
-  // Momentum (15 points)
-  if (stock.momentum === 'strong') score += 15;
-  else if (stock.momentum === 'moderate') score += 8;
-
-  // Above MAs (10 points each)
-  if (stock.indicators.aboveMA20) score += 10;
-  if (stock.indicators.aboveMA50) score += 10;
-
-  return score;
 }

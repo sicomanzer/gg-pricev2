@@ -13,12 +13,14 @@ interface BuySellSignalDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   stock: StockRecommendation;
+  onOpenJournal?: (stock: StockRecommendation) => void;
 }
 
 export function BuySellSignalDialog({
   open,
   onOpenChange,
   stock,
+  onOpenJournal
 }: BuySellSignalDialogProps) {
   // Determine overall signal
   const isBuy = stock.momentum !== 'weak' && stock.indicators.macd === 'bullish';
@@ -120,6 +122,24 @@ export function BuySellSignalDialog({
               <p className="text-xs text-muted-foreground mb-1">ตัดขาดทุน (Stop)</p>
               <p className="text-lg font-mono font-bold text-destructive">฿{stock.stopLoss.toFixed(2)}</p>
             </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex gap-2 justify-end pt-2">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              ปิดหน้าต่าง
+            </Button>
+            {onOpenJournal && (
+              <Button 
+                onClick={() => {
+                  onOpenChange(false);
+                  onOpenJournal(stock);
+                }} 
+                className="gap-2"
+              >
+                บันทึกแผนการเทรด (Journal)
+              </Button>
+            )}
           </div>
         </div>
       </DialogContent>
