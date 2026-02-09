@@ -23,14 +23,14 @@ interface StockTableProps {
   alerts?: PriceAlert[];
   onAddAlert?: (symbol: string, price: number, condition: 'above' | 'below') => void;
   onRemoveAlert?: (symbol: string) => void;
-  budget?: number; // Added budget prop
+  budget?: number;
+  onShowSignal?: (stock: StockRecommendation) => void;
 }
 
-export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert, budget = 100000 }: StockTableProps) {
+export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert, budget = 100000, onShowSignal }: StockTableProps) {
   const [selectedStock, setSelectedStock] = useState<{ symbol: string; name: string } | null>(null);
   const [alertStock, setAlertStock] = useState<{ symbol: string; currentPrice: number } | null>(null);
   const [riskCalcStock, setRiskCalcStock] = useState<{ symbol: string; entryPrice: number; stopLoss: number } | null>(null);
-  const [signalStock, setSignalStock] = useState<StockRecommendation | null>(null);
 
   const formatNumber = (num: number) => {
     return new Intl.NumberFormat('th-TH').format(num);
@@ -201,7 +201,7 @@ export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert, bud
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => setSignalStock(stock)}
+                        onClick={() => onShowSignal?.(stock)}
                         className={`hover:bg-primary/10 ${stock.indicators.macd === 'bullish' ? 'text-success' : 'text-destructive'}`}
                       >
                         {stock.indicators.macd === 'bullish' ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
@@ -292,14 +292,6 @@ export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert, bud
           entryPrice={riskCalcStock.entryPrice}
           suggestedStopLoss={riskCalcStock.stopLoss}
           budget={budget}
-        />
-      )}
-
-      {signalStock && (
-        <BuySellSignalDialog
-          open={!!signalStock}
-          onOpenChange={(open) => !open && setSignalStock(null)}
-          stock={signalStock}
         />
       )}
     </>

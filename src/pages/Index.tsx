@@ -19,6 +19,8 @@ import { useBacktest } from '@/hooks/useBacktest';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getTodayRecommendations, addRecommendation, clearOldRecommendations } from '@/services/localDb';
 
+import { BuySellSignalDialog } from '@/components/BuySellSignalDialog';
+
 const playAlertSound = () => {
   if (typeof window === 'undefined') return;
   const AudioContext = (window as any).AudioContext || (window as any).webkitAudioContext;
@@ -51,6 +53,7 @@ const Index = () => {
   const [newStocksFound, setNewStocksFound] = useState<StockRecommendation[]>([]);
   const [showNewStockDialog, setShowNewStockDialog] = useState(false);
   const [recommendedToday, setRecommendedToday] = useState<Set<string>>(new Set());
+  const [signalStock, setSignalStock] = useState<StockRecommendation | null>(null);
 
   const { fetchStockData, isLoading, lastUpdate, error } = useStockData();
   const { alerts, addAlert, removeAlert, getAlert, checkAlerts } = usePriceAlerts();
@@ -227,6 +230,7 @@ const Index = () => {
                     onAddAlert={addAlert}
                     onRemoveAlert={removeAlert}
                     budget={currentParams?.budget}
+                    onShowSignal={setSignalStock}
                   />
                 </>
               ) : (
@@ -264,9 +268,17 @@ const Index = () => {
           newStocks={newStocksFound}
           onViewStock={(stock) => {
             setShowNewStockDialog(false);
-            // Optionally could scroll to the stock in table or open details
+            setSignalStock(stock);
           }}
         />
+
+        {signalStock && (
+          <BuySellSignalDialog
+            open={!!signalStock}
+            onOpenChange={(open) => !open && setSignalStock(null)}
+            stock={signalStock}
+          />
+        )}
       </div>
     </div>
   );
