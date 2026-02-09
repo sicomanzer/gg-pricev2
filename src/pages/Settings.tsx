@@ -3,19 +3,39 @@ import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Bell, Send, Save } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { useNavigate } from "react-router-dom";
+import { 
+  getTelegramConfig, 
+  saveTelegramConfig, 
+  isTelegramEnabled, 
+  setTelegramEnabled, 
+  sendTestMessage 
+} from "@/services/telegramService";
 
 const Settings = () => {
   const navigate = useNavigate();
   const [set100List, setSet100List] = useState("");
   const [updateDue, setUpdateDue] = useState<{ isDue: boolean; period: string } | null>(null);
 
+  // Telegram State
+  const [telegramToken, setTelegramToken] = useState("");
+  const [telegramChatId, setTelegramChatId] = useState("");
+  const [enableNotify, setEnableNotify] = useState(false);
+
   useEffect(() => {
     checkUpdateSchedule();
-    // In a real app, you might fetch the current list from Supabase DB here
-    // For now, we start empty or with a placeholder
+    // Load Telegram settings
+    const config = getTelegramConfig();
+    if (config) {
+      setTelegramToken(config.botToken);
+      setTelegramChatId(config.chatId);
+    }
+    setEnableNotify(isTelegramEnabled());
   }, []);
 
   const checkUpdateSchedule = () => {
@@ -49,9 +69,6 @@ const Settings = () => {
       return;
     }
 
-    // In a real implementation, this would send data to Supabase DB
-    // await supabase.from('settings').upsert({ key: 'SET100', value: stocks })
-    
     console.log("Updating SET100:", stocks);
     toast.success(`อัปเดตรายชื่อ SET100 สำเร็จ (${stocks.length} รายการ)`);
     toast.info("กำลังกลับสู่หน้าหลัก...", { duration: 2000 });
@@ -59,10 +76,30 @@ const Settings = () => {
     setTimeout(() => {
       navigate("/");
     }, 2000);
-    
-    // Simulate updating (In reality, we need backend support for dynamic updates)
-    // Since we hardcoded the list in Edge Function for now, this UI is just a mockup for the User Requirement "Function to update list"
-    // To make it truly work, we would need to change Edge Function to read from DB instead of hardcoded const.
+  };
+
+  const handleSaveTelegram = () => {
+    if (!telegramToken || !telegramChatId) {
+      toast.error("กรุณากรอก Token และ Chat ID");
+      return;
+    }
+    saveTelegramConfig(telegramToken, telegramChatId);
+    setTelegramEnabled(enableNotify);
+    toast.success("บันทึกการตั้งค่า Telegram เรียบร้อย");
+  };
+
+  const handleTestTelegram = async () => {
+    if (!telegramToken || !telegramChatId) {
+      toast.error("กรุณากรอก Token และ Chat ID ก่อนทดสอบ");
+      return;
+    }
+    toast.info("กำลังส่งข้อความทดสอบ...");
+    const success = await sendTestMessage(telegramToken, telegramChatId);
+    if (success) {
+      toast.success("ส่งข้อความทดสอบสำเร็จ");
+    } else {
+      toast.error("ส่งข้อความทดสอบล้มเหลว กรุณาตรวจสอบ Token และ Chat ID");
+    }
   };
 
   return (
@@ -70,10 +107,11 @@ const Settings = () => {
       <div className="max-w-4xl mx-auto space-y-6">
         <Header />
 
+        {/* SET100 Settings */}
         <div className="glass-card p-6 space-y-6 animate-slide-up">
           <div>
-            <h2 className="text-2xl font-bold mb-2">ตั้งค่าระบบ</h2>
-            <p className="text-muted-foreground">จัดการข้อมูลรายชื่อหุ้นและการตั้งค่าอื่นๆ</p>
+            <h2 className="text-2xl font-bold mb-2">ตั้งค่ารายชื่อหุ้น (SET100)</h2>
+            <p className="text-muted-foreground">จัดการข้อมูลรายชื่อหุ้นสำหรับการสแกน</p>
           </div>
 
           {updateDue?.isDue && (
@@ -124,6 +162,78 @@ const Settings = () => {
             </Button>
           </div>
         </div>
+
+        {/* Telegram Notification Settings */}
+        <div className="glass-card p-6 space-y-6 animate-slide-up delay-100">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-bold mb-2 flex items-center gap-2">
+                <Bell className="w-6 h-6" />
+                การแจ้งเตือน Telegram
+              </h2>
+              <p className="text-muted-foreground">ตั้งค่าการแจ้งเตือนสัญญาณเทรดผ่าน Telegram Bot</p>
+            </div>
+            <div className="flex items-center gap-2">
+               <Label htmlFor="notify-mode" className="text-sm font-medium">เปิดใช้งาน</Label>
+               <Switch 
+                  id="notify-mode"
+                  checked={enableNotify}
+                  onCheckedChange={setEnableNotify}
+               />
+            </div>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="bot-token">Telegram Bot Token</Label>
+              <Input 
+                id="bot-token"
+                type="password"
+                placeholder="123456789:ABCdefGhI..."
+                value={telegramToken}
+                onChange={(e) => setTelegramToken(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                รับ Token จาก @BotFather
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="chat-id">Chat ID</Label>
+              <Input 
+                id="chat-id"
+                placeholder="-100xxxxxxxxx หรือ User ID"
+                value={telegramChatId}
+                onChange={(e) => setTelegramChatId(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                ID ของห้องแชทหรือกลุ่มที่ต้องการรับแจ้งเตือน
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-secondary/30 p-4 rounded-lg space-y-3">
+             <h4 className="font-semibold text-sm">ตัวอย่างข้อความแจ้งเตือน:</h4>
+             <div className="bg-background p-3 rounded border text-sm font-mono space-y-1">
+                <p>📊 <b>สัญญาณเทรดใหม่: PTT</b></p>
+                <p>💰 ราคาปัจจุบัน: ฿34.50</p>
+                <p>🛒 ราคาซื้อ: ฿34.25</p>
+                <p>🎯 ราคาเป้าหมาย: ฿36.00</p>
+                <p>🛑 ราคาตัดขาดทุน: ฿33.00</p>
+             </div>
+          </div>
+
+          <div className="flex flex-col md:flex-row gap-3">
+            <Button onClick={handleSaveTelegram} className="flex-1 md:flex-none">
+              <Save className="w-4 h-4 mr-2" />
+              บันทึกการตั้งค่า
+            </Button>
+            <Button variant="outline" onClick={handleTestTelegram} className="flex-1 md:flex-none">
+              <Send className="w-4 h-4 mr-2" />
+              ทดสอบการส่งข้อความ
+            </Button>
+          </div>
+        </div>
+
       </div>
     </div>
   );

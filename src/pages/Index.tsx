@@ -21,6 +21,7 @@ import { getTodayRecommendations, addRecommendation, clearOldRecommendations } f
 
 import { BuySellSignalDialog } from '@/components/BuySellSignalDialog';
 import { TradingJournalDialog } from '@/components/TradingJournalDialog';
+import { sendTelegramNotification } from '@/services/telegramService';
 
 const playAlertSound = () => {
   if (typeof window === 'undefined') return;
@@ -131,6 +132,17 @@ const Index = () => {
         setNewStocksFound(newStocksList);
         setShowNewStockDialog(true);
         playAlertSound();
+
+        // Send Telegram Notifications
+        newStocksList.forEach(stock => {
+          sendTelegramNotification({
+            symbol: stock.symbol,
+            currentPrice: stock.currentPrice,
+            entryPoint: stock.entryPoint,
+            targetPrice: stock.targetPrice,
+            stopLoss: stock.stopLoss
+          });
+        });
 
         toast.success(`พบหุ้นใหม่ ${newStocksList.length} ตัว!`, {
           description: "ตรวจสอบรายละเอียดได้ในหน้าต่างแจ้งเตือน",
