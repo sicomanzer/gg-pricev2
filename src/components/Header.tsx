@@ -1,5 +1,6 @@
 import { TrendingUp, Zap, Settings } from 'lucide-react';
 import { WatchlistPanel } from './WatchlistPanel';
+import { ManualDialog } from './ManualDialog';
 import { Button } from './ui/button';
 import { useNavigate } from 'react-router-dom';
 
@@ -31,7 +32,8 @@ export function Header() {
           </div>
         </div>
         
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 md:gap-4">
+          <ManualDialog />
           <WatchlistPanel />
           
           <Button variant="ghost" size="icon" onClick={() => navigate('/settings')}>
