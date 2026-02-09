@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StockRecommendation } from '@/data/stockUtils';
-import { TrendingUp, TrendingDown, Activity, Clock, Target, BarChart3, Bell, BellRing } from 'lucide-react';
+import { TrendingUp, TrendingDown, Activity, Clock, Target, BarChart3, Bell, BellRing, Calculator } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,6 +14,8 @@ import {
 import { CandlestickChart } from './CandlestickChart';
 import { WatchlistButton } from './WatchlistButton';
 import { SetAlertDialog } from './SetAlertDialog';
+import { RiskCalculatorDialog } from './RiskCalculatorDialog';
+import { BuySellSignalDialog } from './BuySellSignalDialog';
 import { PriceAlert } from '@/hooks/usePriceAlerts';
 
 interface StockTableProps {
@@ -21,11 +23,14 @@ interface StockTableProps {
   alerts?: PriceAlert[];
   onAddAlert?: (symbol: string, price: number, condition: 'above' | 'below') => void;
   onRemoveAlert?: (symbol: string) => void;
+  budget?: number; // Added budget prop
 }
 
-export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert }: StockTableProps) {
+export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert, budget = 100000 }: StockTableProps) {
   const [selectedStock, setSelectedStock] = useState<{ symbol: string; name: string } | null>(null);
   const [alertStock, setAlertStock] = useState<{ symbol: string; currentPrice: number } | null>(null);
+  const [riskCalcStock, setRiskCalcStock] = useState<{ symbol: string; entryPrice: number; stopLoss: number } | null>(null);
+  const [signalStock, setSignalStock] = useState<StockRecommendation | null>(null);
 
   const formatNumber = (num: number) => {
     return new Intl.NumberFormat('th-TH').format(num);
@@ -82,7 +87,9 @@ export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert }: S
                 <TableHead className="text-muted-foreground font-medium text-center">R:R</TableHead>
                 <TableHead className="text-muted-foreground font-medium">Indicators</TableHead>
                 <TableHead className="text-muted-foreground font-medium">เหตุผล</TableHead>
+                <TableHead className="text-muted-foreground font-medium text-center">สัญญาณ</TableHead>
                 <TableHead className="text-muted-foreground font-medium text-center">กราฟ</TableHead>
+                <TableHead className="text-muted-foreground font-medium text-center">MM</TableHead>
                 <TableHead className="text-muted-foreground font-medium text-center">แจ้งเตือน</TableHead>
                 <TableHead className="text-muted-foreground font-medium text-center">Watchlist</TableHead>
               </TableRow>
@@ -111,15 +118,15 @@ export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert }: S
                         </div>
                       </div>
                     </TableCell>
-                    
+
                     <TableCell className="text-right font-mono">
                       <span className="text-foreground font-medium">฿{stock.currentPrice.toFixed(2)}</span>
                     </TableCell>
-                    
+
                     <TableCell className="text-right font-mono">
                       <span className="text-primary">฿{stock.entryPoint.toFixed(2)}</span>
                     </TableCell>
-                    
+
                     <TableCell className="text-right font-mono">
                       <div className="flex flex-col items-end">
                         <span className="text-success font-medium">฿{stock.targetPrice.toFixed(2)}</span>
@@ -129,7 +136,7 @@ export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert }: S
                         </span>
                       </div>
                     </TableCell>
-                    
+
                     <TableCell className="text-right font-mono">
                       <div className="flex flex-col items-end">
                         <span className="text-destructive font-medium">฿{stock.stopLoss.toFixed(2)}</span>
@@ -145,7 +152,7 @@ export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert }: S
                         {stock.dividendYield > 0 ? `${stock.dividendYield.toFixed(2)}%` : "-"}
                       </span>
                     </TableCell>
-                    
+
                     <TableCell className="text-center">
                       <Badge variant="outline" className="neutral-badge font-mono">
                         <Target className="w-3 h-3 mr-1" />
@@ -156,7 +163,7 @@ export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert }: S
                         {stock.holdingPeriod}
                       </div>
                     </TableCell>
-                    
+
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
                         <Badge variant="outline" className={stock.indicators.macd === 'bullish' ? 'bullish-badge' : stock.indicators.macd === 'bearish' ? 'bearish-badge' : 'neutral-badge'}>
@@ -178,7 +185,7 @@ export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert }: S
                         )}
                       </div>
                     </TableCell>
-                    
+
                     <TableCell className="max-w-[200px]">
                       <div className="flex flex-col">
                         <Badge variant="outline" className="neutral-badge w-fit mb-1">
@@ -194,10 +201,37 @@ export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert }: S
                       <Button
                         variant="ghost"
                         size="sm"
+                        onClick={() => setSignalStock(stock)}
+                        className={`hover:bg-primary/10 ${stock.indicators.macd === 'bullish' ? 'text-success' : 'text-destructive'}`}
+                      >
+                        {stock.indicators.macd === 'bullish' ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
+                      </Button>
+                    </TableCell>
+
+                    <TableCell className="text-center">
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => setSelectedStock({ symbol: stock.symbol, name: stock.name })}
                         className="hover:bg-primary/10"
                       >
                         <BarChart3 className="w-4 h-4" />
+                      </Button>
+                    </TableCell>
+
+                    <TableCell className="text-center">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title="คำนวณ Money Management (MM)"
+                        onClick={() => setRiskCalcStock({
+                          symbol: stock.symbol,
+                          entryPrice: stock.entryPoint,
+                          stopLoss: stock.stopLoss
+                        })}
+                        className="hover:bg-primary/10 text-blue-400"
+                      >
+                        <Calculator className="w-4 h-4" />
                       </Button>
                     </TableCell>
 
@@ -249,6 +283,26 @@ export function StockTable({ stocks, alerts = [], onAddAlert, onRemoveAlert }: S
           }}
         />
       )}
+
+      {riskCalcStock && (
+        <RiskCalculatorDialog
+          open={!!riskCalcStock}
+          onOpenChange={(open) => !open && setRiskCalcStock(null)}
+          stockSymbol={riskCalcStock.symbol}
+          entryPrice={riskCalcStock.entryPrice}
+          suggestedStopLoss={riskCalcStock.stopLoss}
+          budget={budget}
+        />
+      )}
+
+      {signalStock && (
+        <BuySellSignalDialog
+          open={!!signalStock}
+          onOpenChange={(open) => !open && setSignalStock(null)}
+          stock={signalStock}
+        />
+      )}
     </>
   );
 }
+

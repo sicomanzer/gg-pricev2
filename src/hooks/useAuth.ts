@@ -13,6 +13,11 @@ export function useAuth() {
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
+    }).catch((err) => {
+      if (err.name !== 'AbortError' && !err.message?.includes('aborted')) {
+        console.error('Auth session error:', err);
+      }
+      setLoading(false);
     });
 
     // Listen for auth changes

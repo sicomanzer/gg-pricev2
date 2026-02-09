@@ -9,7 +9,10 @@ export function Header() {
   return (
     <header className="glass-card mb-6 p-6 animate-slide-up">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+        <div 
+          className="flex items-center gap-4 cursor-pointer hover:opacity-80 transition-opacity" 
+          onClick={() => navigate('/')}
+        >
           <div className="relative">
             <div className="p-3 rounded-xl bg-gradient-to-br from-primary to-primary/50 glow-effect">
               <TrendingUp className="w-8 h-8 text-primary-foreground" />

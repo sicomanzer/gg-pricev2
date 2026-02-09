@@ -48,6 +48,10 @@ export function useStockData() {
       setLastUpdate(data.timestamp);
       return data.quotes || [];
     } catch (err: any) {
+      if (err.name === 'AbortError' || err.message?.includes('aborted') || err.message?.includes('signal is aborted')) {
+        console.log('Fetch aborted');
+        return [];
+      }
       const errorMessage = err.message || 'ไม่สามารถดึงข้อมูลหุ้นได้';
       setError(errorMessage);
       toast.error(errorMessage);
